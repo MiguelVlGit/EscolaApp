@@ -1,65 +1,104 @@
 import 'package:flutter/material.dart';
 
+import '../api/agenda_api.dart';
+import '../api/api_client.dart';
 import '../models/user.dart';
-import 'login_screen.dart';
+import '../services/agenda_service.dart';
+import 'agenda_screen.dart';
+import 'entries_screen.dart';
 
-class HomeScreen extends StatelessWidget {
-  final User? user;
+class HomeScreen extends StatefulWidget {
+  final User user;
+  final ApiClient client;
+  final VoidCallback onLogout;
 
-  const HomeScreen({super.key, this.user});
+  const HomeScreen({
+    super.key,
+    required this.user,
+    required this.client,
+    required this.onLogout,
+  });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final AgendaService _agenda = AgendaService(
+    AgendaApi(widget.client),
+    userId: widget.user.id,
+  );
+  int _tab = 0;
+
+  @override
+  void dispose() {
+    _agenda.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final displayName = (user?.name.isNotEmpty ?? false)
-        ? user!.name
-        : 'Usuário';
+    final account = _AccountMenu(user: widget.user, onLogout: widget.onLogout);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('EscolaApp'),
-        actions: [
-          IconButton(
-            tooltip: 'Sair',
-            icon: const Icon(Icons.logout),
-            onPressed: () {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (route) => false,
-              );
-            },
+      // Both tabs stay alive so the selected day and month survive switching.
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          AgendaScreen(agenda: _agenda, user: widget.user, action: account),
+          EntriesScreen(agenda: _agenda, action: account),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (index) => setState(() => _tab = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.calendar_today_outlined),
+            selectedIcon: Icon(Icons.calendar_today),
+            label: 'Agenda',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.more_time_outlined),
+            selectedIcon: Icon(Icons.more_time),
+            label: 'Lançamentos',
           ),
         ],
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.school,
-                size: 72,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Bem-vindo, $displayName!',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'O controle de horários ainda está sendo construído.\nEm breve você poderá ver aqui os horários da escola.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+    );
+  }
+}
+
+class _AccountMenu extends StatelessWidget {
+  final User user;
+  final VoidCallback onLogout;
+
+  const _AccountMenu({required this.user, required this.onLogout});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<void>(
+      tooltip: 'Minha conta',
+      icon: const Icon(Icons.account_circle_outlined),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          enabled: false,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(user.name),
+            subtitle: Text('Matrícula ${user.registration}'),
           ),
         ),
-      ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          onTap: onLogout,
+          child: const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.logout),
+            title: Text('Sair'),
+          ),
+        ),
+      ],
     );
   }
 }

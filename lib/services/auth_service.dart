@@ -1,14 +1,31 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
+import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../api/auth_api.dart';
+import '../models/user.dart';
 
-class AuthService {
+/// Holds the logged-in user. The session lives in memory only, so reopening
+/// the app asks for the login again.
+class AuthService extends ChangeNotifier {
+  final ApiClient _client;
   final AuthApi _authApi;
 
-  AuthService({AuthApi? authApi}) : _authApi = authApi ?? AuthApi();
+  User? _user;
+  bool _sessionExpired = false;
 
-  Future<Map<String, dynamic>> login({
+  AuthService(this._client) : _authApi = AuthApi(apiClient: _client) {
+    _client.onSessionExpired = _handleSessionExpired;
+  }
+
+  User? get user => _user;
+
+  /// True when the user was logged out because the token stopped being valid.
+  bool get sessionExpired => _sessionExpired;
+
+  Future<void> login({
     required String registration,
     required String password,
   }) async {
@@ -17,44 +34,50 @@ class AuthService {
       password: password,
     );
 
-    if (response.statusCode == 200) {
-      if (response.body.isEmpty) return <String, dynamic>{};
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) return decoded;
-      return <String, dynamic>{'data': decoded};
-    }
-
-    if (response.statusCode == 422) {
-      throw ApiException(_parseValidationError(response.body));
-    }
-
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw const ApiException('Matrícula ou senha inválidos.');
     }
-
-    if (response.statusCode == 404) {
-      throw const ApiException('Usuário não encontrado.');
+    if (response.statusCode == 422) {
+      throw const ApiException(
+        'Verifique os dados informados e tente novamente.',
+      );
+    }
+    if (response.statusCode != 200) {
+      throw ApiException(
+        'Erro ao entrar (código ${response.statusCode}). Tente novamente.',
+      );
     }
 
-    throw ApiException(
-      'Erro ao entrar (código ${response.statusCode}). Tente novamente.',
-    );
+    final data =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final user = User.fromJson(data['user'] as Map<String, dynamic>);
+
+    // The login route accepts inactive users, but every other route rejects
+    // their token, which would look like an instantly expired session.
+    if (!user.status) {
+      throw const ApiException(
+        'Sua conta está inativa. Procure a coordenação.',
+      );
+    }
+
+    _client.token = data['access_token'] as String;
+    _user = user;
+    _sessionExpired = false;
+    notifyListeners();
   }
 
-  String _parseValidationError(String body) {
-    try {
-      final decoded = jsonDecode(body);
-      final detail = decoded is Map ? decoded['detail'] : null;
-      if (detail is List && detail.isNotEmpty) {
-        final messages = detail
-            .map((e) => e is Map ? e['msg']?.toString() : null)
-            .whereType<String>()
-            .toList();
-        if (messages.isNotEmpty) return messages.join('\n');
-      }
-    } catch (_) {
-      // ignore parsing errors and fall through to the default message
-    }
-    return 'Verifique os dados informados e tente novamente.';
+  void logout() {
+    _client.token = null;
+    _user = null;
+    _sessionExpired = false;
+    notifyListeners();
+  }
+
+  void _handleSessionExpired() {
+    if (_user == null) return;
+    _client.token = null;
+    _user = null;
+    _sessionExpired = true;
+    notifyListeners();
   }
 }

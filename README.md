@@ -1,17 +1,30 @@
-# escola_app
+# EscolaApp
 
-A new Flutter project.
+Agenda diária e lançamento de horas, em Flutter, usando a API do SchoolSchedule.
 
-## Getting Started
+- **Agenda:** horários do dia por semana, com ajuste, inclusão e exclusão.
+- **Lançamentos:** horas extras e faltas por mês, com o saldo.
 
-This project is a starting point for a Flutter application.
+## Executar
 
-A few resources to get you started if this is your first Flutter project:
+```
+flutter pub get
+flutter run
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+O app usa o servidor `http://177.44.248.76:8000`. Para usar outro:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```
+flutter run --dart-define=API_URL=http://localhost:8000
+```
+
+No Android e no iOS, tráfego HTTP sem TLS só é liberado para o IP acima. Outro
+servidor sem HTTPS precisa ser incluído em
+`android/app/src/main/res/xml/network_security_config.xml` e em
+`ios/Runner/Info.plist`.
+
+## Testes
+
+```
+flutter test
+```

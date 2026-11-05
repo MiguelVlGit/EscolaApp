@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_exception.dart';
-import '../models/user.dart';
 import '../services/auth_service.dart';
-import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final AuthService auth;
+  final bool sessionExpired;
+
+  const LoginScreen({
+    super.key,
+    required this.auth,
+    this.sessionExpired = false,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -16,11 +21,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _registrationController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _authService = AuthService();
 
   bool _obscurePassword = true;
   bool _isLoading = false;
-  String? _errorMessage;
+  late String? _errorMessage =
+      widget.sessionExpired ? 'Sua sessão expirou. Entre novamente.' : null;
 
   @override
   void dispose() {
@@ -39,29 +44,17 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final data = await _authService.login(
+      // On success the app swaps this screen for the agenda.
+      await widget.auth.login(
         registration: _registrationController.text.trim(),
         password: _passwordController.text,
       );
-
-      if (!mounted) return;
-
-      User? user;
-      try {
-        user = User.fromJson(data);
-      } catch (_) {
-        user = null;
-      }
-
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
-      );
     } on ApiException catch (e) {
-      setState(() => _errorMessage = e.message);
+      if (mounted) setState(() => _errorMessage = e.message);
     } catch (_) {
-      setState(
-        () => _errorMessage = 'Algo deu errado. Tente novamente.',
-      );
+      if (mounted) {
+        setState(() => _errorMessage = 'Algo deu errado. Tente novamente.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -96,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Controle de horários da escola',
+                      'Minha agenda e lançamento de horas',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
