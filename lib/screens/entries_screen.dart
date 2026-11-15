@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../api/api_exception.dart';
 import '../models/attendance_record.dart';
 import '../services/agenda_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/record_tile.dart';
 import '../widgets/status_views.dart';
@@ -95,6 +96,11 @@ class _EntriesScreenState extends State<EntriesScreen> {
     );
   }
 
+  String _monthLabel() {
+    final label = DateFormat('MMMM y', 'pt_BR').format(_month);
+    return '${label[0].toUpperCase()}${label.substring(1)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -110,25 +116,44 @@ class _EntriesScreenState extends State<EntriesScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            ),
             child: Row(
               children: [
                 IconButton(
                   tooltip: 'Mês anterior',
                   icon: const Icon(Icons.chevron_left),
+                  color: AppColors.muted,
                   onPressed: () => _shiftMonth(-1),
                 ),
                 Expanded(
-                  child: Text(
-                    DateFormat('MMMM y', 'pt_BR').format(_month),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleSmall,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.calendar_month_outlined,
+                        size: 18,
+                        color: AppColors.brand,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _monthLabel(),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(
                   tooltip: 'Próximo mês',
                   icon: const Icon(Icons.chevron_right),
+                  color: AppColors.muted,
                   onPressed: () => _shiftMonth(1),
                 ),
               ],
@@ -151,13 +176,13 @@ class _EntriesScreenState extends State<EntriesScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         children: [
           _Summary(
             overtime: _total(AttendanceType.overtime),
             absence: _total(AttendanceType.absence),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           if (_records.isEmpty)
             const EmptyView(
               icon: Icons.more_time_outlined,
@@ -184,60 +209,128 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final balance = overtime - absence;
-    final sign = balance.abs() < 0.005
+    final isZero = balance.abs() < 0.005;
+    final sign = isZero
         ? ''
         : balance > 0
-            ? '+'
-            : '−';
+        ? '+'
+        : '−';
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
+    return Column(
+      children: [
+        Row(
           children: [
-            _SummaryValue(label: 'Extras', value: formatHours(overtime)),
-            _SummaryValue(label: 'Faltas', value: formatHours(absence)),
-            _SummaryValue(
-              label: 'Saldo do mês',
-              value: '$sign${formatHours(balance)}',
-              emphasized: true,
+            Expanded(
+              child: _SummaryValue(
+                icon: Icons.more_time,
+                label: 'Extras',
+                value: formatHours(overtime),
+                color: AppColors.brand,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _SummaryValue(
+                icon: Icons.person_off_outlined,
+                label: 'Faltas',
+                value: formatHours(absence),
+                color: AppColors.danger,
+              ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          decoration: BoxDecoration(
+            color: AppColors.ink,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.account_balance_wallet_outlined,
+                color: Colors.white70,
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Saldo do mês',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Text(
+                '$sign${formatHours(balance)}',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: isZero
+                      ? Colors.white
+                      : balance > 0
+                      ? const Color(0xFF86EFAC)
+                      : const Color(0xFFFCA5A5),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _SummaryValue extends StatelessWidget {
+  final IconData icon;
   final String label;
   final String value;
-  final bool emphasized;
+  final Color color;
 
   const _SummaryValue({
+    required this.icon,
     required this.label,
     required this.value,
-    this.emphasized = false,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Expanded(
-      child: Column(
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
         children: [
-          Text(
-            value,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: emphasized ? FontWeight.bold : null,
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
             ),
+            child: Icon(icon, size: 20, color: color),
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(label, style: theme.textTheme.bodySmall),
+              ],
             ),
           ),
         ],

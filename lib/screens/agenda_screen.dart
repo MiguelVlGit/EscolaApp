@@ -7,6 +7,7 @@ import '../models/schedule_slot.dart';
 import '../models/school_class.dart';
 import '../models/user.dart';
 import '../services/agenda_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/record_tile.dart';
@@ -186,10 +187,23 @@ class _AgendaScreenState extends State<AgendaScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ListTile(title: Text(name), subtitle: Text(range)),
+                ListTile(
+                  leading: _ClassBadge(classId: slot.classId, name: name),
+                  title: Text(
+                    name,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(range),
+                ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.person_off_outlined),
+                  leading: const _SheetIcon(
+                    Icons.person_off_outlined,
+                    color: AppColors.danger,
+                  ),
                   title: const Text('Lançar falta neste horário'),
                   onTap: () => run(
                     () => _openEntryForm(
@@ -200,7 +214,10 @@ class _AgendaScreenState extends State<AgendaScreen> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.more_time),
+                  leading: const _SheetIcon(
+                    Icons.more_time,
+                    color: AppColors.brand,
+                  ),
                   title: const Text('Lançar hora extra'),
                   onTap: () => run(
                     () => _openEntryForm(
@@ -210,11 +227,16 @@ class _AgendaScreenState extends State<AgendaScreen> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.edit_outlined),
+                  leading: const _SheetIcon(
+                    Icons.edit_outlined,
+                    color: AppColors.ink,
+                  ),
                   title: const Text('Ajustar horário'),
                   onTap: () => run(() => _openSlotForm(slot: slot)),
                 ),
                 ListTile(
+                  iconColor: AppColors.danger,
+                  textColor: AppColors.danger,
                   leading: const Icon(Icons.delete_outline),
                   title: const Text('Excluir horário'),
                   onTap: () => run(() => _deleteSlot(slot)),
@@ -243,21 +265,28 @@ class _AgendaScreenState extends State<AgendaScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-                  leading: const Icon(Icons.more_time),
+                  leading: const _SheetIcon(
+                    Icons.more_time,
+                    color: AppColors.brand,
+                  ),
                   title: const Text('Lançar hora extra'),
-                  onTap: () => run(
-                    () => _openEntryForm(type: AttendanceType.overtime),
-                  ),
+                  onTap: () =>
+                      run(() => _openEntryForm(type: AttendanceType.overtime)),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.person_off_outlined),
+                  leading: const _SheetIcon(
+                    Icons.person_off_outlined,
+                    color: AppColors.danger,
+                  ),
                   title: const Text('Lançar falta'),
-                  onTap: () => run(
-                    () => _openEntryForm(type: AttendanceType.absence),
-                  ),
+                  onTap: () =>
+                      run(() => _openEntryForm(type: AttendanceType.absence)),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.event_available_outlined),
+                  leading: const _SheetIcon(
+                    Icons.event_available_outlined,
+                    color: AppColors.ink,
+                  ),
                   title: const Text('Novo horário na agenda'),
                   onTap: () => run(_openSlotForm),
                 ),
@@ -278,9 +307,11 @@ class _AgendaScreenState extends State<AgendaScreen> {
         title: const Text('Minha agenda'),
         actions: [
           if (!isSameDay(_selected, today))
-            TextButton(
+            TextButton.icon(
               onPressed: () => _select(today),
-              child: const Text('Hoje'),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              icon: const Icon(Icons.today, size: 18),
+              label: const Text('Hoje'),
             ),
           widget.action,
         ],
@@ -300,7 +331,6 @@ class _AgendaScreenState extends State<AgendaScreen> {
             onSelect: _select,
             onShiftWeek: _shiftWeek,
           ),
-          const Divider(height: 1),
           Expanded(child: _buildDay()),
         ],
       ),
@@ -330,7 +360,8 @@ class _AgendaScreenState extends State<AgendaScreen> {
           if (slots.isEmpty)
             EmptyView(
               icon: Icons.event_busy_outlined,
-              message: 'Nenhum horário para ${weekdayNames[_selected.weekday]}.',
+              message:
+                  'Nenhum horário para ${weekdayNames[_selected.weekday]}.',
             ),
           for (final slot in slots)
             _SlotCard(
@@ -340,12 +371,12 @@ class _AgendaScreenState extends State<AgendaScreen> {
               onTap: () => _showSlotActions(slot),
             ),
           if (records.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'Lançamentos do dia',
-              style: Theme.of(context).textTheme.titleSmall,
+            const SizedBox(height: 20),
+            const _SectionTitle(
+              icon: Icons.more_time,
+              title: 'Lançamentos do dia',
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             for (final record in records)
               RecordTile(
                 record: record,
@@ -383,9 +414,14 @@ class _WeekStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final monday = startOfWeek(selected);
+    final month = DateFormat('MMMM y', 'pt_BR').format(selected);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
       child: Column(
         children: [
           Row(
@@ -393,35 +429,59 @@ class _WeekStrip extends StatelessWidget {
               IconButton(
                 tooltip: 'Semana anterior',
                 icon: const Icon(Icons.chevron_left),
+                color: AppColors.muted,
                 onPressed: () => onShiftWeek(-1),
               ),
               Expanded(
-                child: Text(
-                  DateFormat('MMMM y', 'pt_BR').format(selected),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleSmall,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.calendar_month_outlined,
+                      size: 18,
+                      color: AppColors.brand,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${month[0].toUpperCase()}${month.substring(1)}',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
                 tooltip: 'Próxima semana',
                 icon: const Icon(Icons.chevron_right),
+                color: AppColors.muted,
                 onPressed: () => onShiftWeek(1),
               ),
             ],
           ),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: _DayCell(
-                    date: DateTime(monday.year, monday.month, monday.day + i),
-                    selected: selected,
-                    today: today,
-                    hasSlots: slots.any((slot) => slot.weekday == i + 1),
-                    onSelect: onSelect,
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceAlt,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: _DayCell(
+                      date: DateTime(monday.year, monday.month, monday.day + i),
+                      selected: selected,
+                      today: today,
+                      hasSlots: slots.any((slot) => slot.weekday == i + 1),
+                      onSelect: onSelect,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -446,54 +506,78 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final isSelected = isSameDay(date, selected);
     final isToday = isSameDay(date, today);
+    final isWeekend = date.weekday >= DateTime.saturday;
     final foreground = isSelected
-        ? colors.onPrimary
+        ? Colors.white
         : isToday
-            ? colors.primary
-            : colors.onSurface;
+        ? AppColors.brand
+        : isWeekend
+        ? AppColors.muted
+        : AppColors.ink;
 
     return Semantics(
       selected: isSelected,
       button: true,
       label: DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(date),
       excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+      child: GestureDetector(
         onTap: () => onSelect(date),
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
           margin: const EdgeInsets.symmetric(horizontal: 2),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? colors.primary : null,
-            borderRadius: BorderRadius.circular(12),
+            // Active day looks like the active tab on the web grid.
+            color: isSelected
+                ? AppColors.ink
+                : isToday
+                ? AppColors.brandLight
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: isSelected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x1F0F172A),
+                      blurRadius: 4,
+                      offset: Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             children: [
               Text(
                 weekdayShortNames[date.weekday]!,
-                style: TextStyle(fontSize: 12, color: foreground),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: isSelected
+                      ? Colors.white70
+                      : foreground.withValues(alpha: 0.8),
+                ),
               ),
               const SizedBox(height: 2),
               Text(
                 '${date.day}',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 17,
                   fontWeight: isToday || isSelected
-                      ? FontWeight.bold
-                      : FontWeight.normal,
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                   color: foreground,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Container(
                 width: 5,
                 height: 5,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: hasSlots ? foreground : Colors.transparent,
+                  color: hasSlots
+                      ? (isSelected ? Colors.white : AppColors.brand)
+                      : Colors.transparent,
                 ),
               ),
             ],
@@ -516,24 +600,133 @@ class _DayHeader extends StatelessWidget {
     final total = slots.fold<double>(0, (sum, slot) => sum + slot.hours);
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
       children: [
         Expanded(
           child: Text(
             '${weekdayNames[date.weekday]}, '
             '${DateFormat("d 'de' MMMM", 'pt_BR').format(date)}',
-            style: theme.textTheme.titleMedium,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+            ),
           ),
         ),
         if (slots.isNotEmpty)
-          Text(
-            '${formatHours(total)} previstas',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          _Pill(
+            icon: Icons.schedule,
+            label: '${formatHours(total)} previstas',
+            background: AppColors.brandLight,
+            foreground: AppColors.brand,
           ),
       ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final IconData icon;
+  final String title;
+
+  const _SectionTitle({required this.icon, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppColors.muted),
+        const SizedBox(width: 6),
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(color: AppColors.text, fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
+}
+
+class _SheetIcon extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+
+  const _SheetIcon(this.icon, {required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
+}
+
+/// Round initial in the class colour, like a teacher pill on the web grid.
+class _ClassBadge extends StatelessWidget {
+  final String classId;
+  final String name;
+
+  const _ClassBadge({required this.classId, required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name.trim();
+    return CircleAvatar(
+      backgroundColor: AppColors.pastelFor(classId),
+      foregroundColor: AppColors.accentFor(classId),
+      child: trimmed.isEmpty
+          ? const Icon(Icons.groups)
+          : Text(
+              trimmed.characters.first.toUpperCase(),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  final IconData? icon;
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  const _Pill({
+    this.icon,
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(9999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: foreground),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: foreground,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -554,68 +747,137 @@ class _SlotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final observation = slot.observation;
+    final pastel = AppColors.pastelFor(slot.classId);
+    final accent = AppColors.accentFor(slot.classId);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      color: isNow ? colors.primaryContainer : null,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 56,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      formatTime(slot.start),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    Text(
-                      formatTime(slot.end),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isNow ? AppColors.brand : AppColors.border,
+          width: isNow ? 1.5 : 1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Fixed slots get the dark edge the web grid uses.
+                Container(
+                  width: slot.isFixed ? 4 : 3,
+                  color: slot.isFixed ? AppColors.ink : accent,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(className, style: theme.textTheme.titleMedium),
-                    if (observation != null && observation.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          observation,
-                          style: theme.textTheme.bodySmall,
+                Container(
+                  width: 68,
+                  color: pastel,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        formatTime(slot.start),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    const SizedBox(height: 4),
-                    Text(
-                      [
-                        formatHours(slot.hours),
-                        slot.isFixed ? 'Fixo' : 'Temporário',
-                        if (isNow) 'Agora',
-                      ].join(' · '),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                      Container(
+                        width: 1,
+                        height: 10,
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                        color: accent.withValues(alpha: 0.4),
                       ),
-                    ),
-                  ],
+                      Text(
+                        formatTime(slot.end),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: accent.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Icon(Icons.more_vert, color: colors.onSurfaceVariant),
-            ],
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          className,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: AppColors.ink,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (observation != null && observation.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              observation,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _Pill(
+                              icon: Icons.schedule,
+                              label: formatHours(slot.hours),
+                              background: AppColors.divider,
+                              foreground: AppColors.text,
+                            ),
+                            if (slot.isFixed)
+                              const _Pill(
+                                label: '📌 Fixo',
+                                background: AppColors.divider,
+                                foreground: AppColors.ink,
+                              )
+                            else
+                              const _Pill(
+                                label: 'Temporário',
+                                background: AppColors.divider,
+                                foreground: AppColors.muted,
+                              ),
+                            if (isNow)
+                              const _Pill(
+                                icon: Icons.circle,
+                                label: 'Agora',
+                                background: AppColors.brand,
+                                foreground: Colors.white,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(right: 4),
+                  child: Icon(Icons.more_vert, color: AppColors.muted),
+                ),
+              ],
+            ),
           ),
         ),
       ),

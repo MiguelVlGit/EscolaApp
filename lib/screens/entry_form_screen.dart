@@ -169,11 +169,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Data',
                     prefixIcon: Icon(Icons.event_outlined),
-                    border: OutlineInputBorder(),
                   ),
                   child: Text(
-                    DateFormat("EEE, d 'de' MMMM 'de' y", 'pt_BR')
-                        .format(_date),
+                    DateFormat(
+                      "EEE, d 'de' MMMM 'de' y",
+                      'pt_BR',
+                    ).format(_date),
                   ),
                 ),
               ),
@@ -184,7 +185,6 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                   labelText: 'Horas',
                   hintText: 'Ex.: 2, 1,5 ou 1h30',
                   prefixIcon: Icon(Icons.schedule),
-                  border: OutlineInputBorder(),
                 ),
                 validator: _validateHours,
               ),
@@ -198,7 +198,6 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Observação (opcional)',
                   prefixIcon: Icon(Icons.notes),
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),

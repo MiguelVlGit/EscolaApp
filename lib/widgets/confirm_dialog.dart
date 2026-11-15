@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 Future<bool> confirmDelete(
   BuildContext context, {
   required String title,
@@ -8,6 +10,7 @@ Future<bool> confirmDelete(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      icon: const Icon(Icons.warning_amber_rounded, color: AppColors.danger),
       title: Text(title),
       content: Text(message),
       actions: [
@@ -16,6 +19,7 @@ Future<bool> confirmDelete(
           child: const Text('Cancelar'),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
           onPressed: () => Navigator.of(dialogContext).pop(true),
           child: const Text('Excluir'),
         ),

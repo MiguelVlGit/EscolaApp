@@ -4,6 +4,7 @@ import '../api/agenda_api.dart';
 import '../api/api_client.dart';
 import '../models/user.dart';
 import '../services/agenda_service.dart';
+import '../theme/app_theme.dart';
 import 'agenda_screen.dart';
 import 'entries_screen.dart';
 
@@ -49,21 +50,26 @@ class _HomeScreenState extends State<HomeScreen> {
           EntriesScreen(agenda: _agenda, action: account),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_today),
-            label: 'Agenda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.more_time_outlined),
-            selectedIcon: Icon(Icons.more_time),
-            label: 'Lançamentos',
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (index) => setState(() => _tab = index),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.calendar_today_outlined),
+              selectedIcon: Icon(Icons.calendar_today),
+              label: 'Agenda',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.more_time_outlined),
+              selectedIcon: Icon(Icons.more_time),
+              label: 'Lançamentos',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -77,28 +83,56 @@ class _AccountMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<void>(
-      tooltip: 'Minha conta',
-      icon: const Icon(Icons.account_circle_outlined),
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          enabled: false,
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(user.name),
-            subtitle: Text('Matrícula ${user.registration}'),
+    final name = user.name.trim();
+    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: PopupMenuButton<void>(
+        tooltip: 'Minha conta',
+        offset: const Offset(0, 48),
+        icon: CircleAvatar(
+          radius: 16,
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.brand,
+          child: Text(
+            initial,
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          onTap: onLogout,
-          child: const ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.logout),
-            title: Text('Sair'),
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            enabled: false,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const CircleAvatar(
+                backgroundColor: AppColors.brandLight,
+                foregroundColor: AppColors.brand,
+                child: Icon(Icons.person),
+              ),
+              title: Text(
+                user.name,
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text('Matrícula ${user.registration}'),
+            ),
           ),
-        ),
-      ],
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            onTap: onLogout,
+            child: const ListTile(
+              contentPadding: EdgeInsets.zero,
+              iconColor: AppColors.danger,
+              textColor: AppColors.danger,
+              leading: Icon(Icons.logout),
+              title: Text('Sair'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

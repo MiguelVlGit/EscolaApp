@@ -123,7 +123,6 @@ class _SlotFormScreenState extends State<SlotFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Turma',
                   prefixIcon: Icon(Icons.groups_outlined),
-                  border: OutlineInputBorder(),
                 ),
                 items: [
                   for (final schoolClass in widget.classes)
@@ -141,7 +140,6 @@ class _SlotFormScreenState extends State<SlotFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Dia da semana',
                   prefixIcon: Icon(Icons.today_outlined),
-                  border: OutlineInputBorder(),
                 ),
                 items: [
                   for (final entry in weekdayNames.entries)
@@ -194,11 +192,11 @@ class _SlotFormScreenState extends State<SlotFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Observação (opcional)',
                   prefixIcon: Icon(Icons.notes),
-                  border: OutlineInputBorder(),
                 ),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.push_pin_outlined),
                 title: const Text('Horário fixo'),
                 subtitle: const Text(
                   'Temporários podem ser removidos quando a grade é limpa '
@@ -254,9 +252,11 @@ class _TimeField extends StatelessWidget {
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: const Icon(Icons.schedule),
-          border: const OutlineInputBorder(),
           enabledBorder: hasError
-              ? OutlineInputBorder(borderSide: BorderSide(color: errorColor))
+              ? OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: errorColor),
+                )
               : null,
         ),
         child: Text(formatTime(time)),
