@@ -6,10 +6,13 @@ plugins {
 
 android {
     namespace = "com.example.escola_app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications requires compiling against API 37+.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Required by flutter_local_notifications.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -46,4 +49,17 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}
+
+// Push notifications need the Firebase config downloaded from the Firebase
+// console (android/app/google-services.json). Without it the app still builds
+// and runs, just without push notifications.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("google-services.json not found: building without push notifications.")
 }

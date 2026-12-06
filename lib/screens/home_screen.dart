@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/agenda_api.dart';
 import '../api/api_client.dart';
 import '../models/user.dart';
 import '../services/agenda_service.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import 'agenda_screen.dart';
 import 'entries_screen.dart';
@@ -30,16 +33,36 @@ class _HomeScreenState extends State<HomeScreen> {
     userId: widget.user.id,
   );
   int _tab = 0;
+  final _subscriptions = <StreamSubscription<void>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    final notifications = NotificationService.instance;
+    notifications.register(widget.client);
+    _subscriptions
+      ..add(notifications.agendaChanged.listen((_) => _agenda.refresh()))
+      ..add(notifications.opened.listen((_) => setState(() => _tab = 0)));
+  }
 
   @override
   void dispose() {
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
     _agenda.dispose();
     super.dispose();
   }
 
+  /// The device is unregistered first, while the session is still valid.
+  Future<void> _logout() async {
+    await NotificationService.instance.unregister(widget.client);
+    widget.onLogout();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final account = _AccountMenu(user: widget.user, onLogout: widget.onLogout);
+    final account = _AccountMenu(user: widget.user, onLogout: _logout);
 
     return Scaffold(
       // Both tabs stay alive so the selected day and month survive switching.

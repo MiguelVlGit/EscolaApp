@@ -1,0 +1,190 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import '../api/api_client.dart';
+
+/// Sent by the API whenever someone else changes the teacher's agenda.
+const _scheduleChanged = 'schedule_changed';
+
+/// Runs in a separate isolate when a push arrives with the app in the
+/// background. The system already shows the notification itself, so there is
+/// nothing else to do, but Firebase requires the handler to exist.
+@pragma('vm:entry-point')
+Future<void> _onBackgroundMessage(RemoteMessage message) async {}
+
+/// Push notifications ("Sua agenda foi alterada") through Firebase Cloud
+/// Messaging, on Android and iOS only.
+///
+/// When Firebase isn't configured (no google-services.json, or another
+/// platform) every method does nothing, so the rest of the app keeps working.
+class NotificationService {
+  NotificationService._();
+
+  static final NotificationService instance = NotificationService._();
+
+  static const _channel = AndroidNotificationChannel(
+    'agenda',
+    'Agenda',
+    description: 'Avisos de alterações na sua agenda',
+    importance: Importance.high,
+  );
+
+  final _local = FlutterLocalNotificationsPlugin();
+  final _agendaChanged = StreamController<void>.broadcast();
+  final _opened = StreamController<void>.broadcast();
+
+  bool _available = false;
+
+  /// Firebase Installation ID of this device, where the API sends the pushes.
+  String? _token;
+  ApiClient? _client;
+  StreamSubscription<String>? _registration;
+
+  /// A notification about the agenda arrived (with the app open, or the user
+  /// opened the app from one): the agenda must be reloaded.
+  Stream<void> get agendaChanged => _agendaChanged.stream;
+
+  /// The user tapped a notification: the agenda tab should be shown.
+  Stream<void> get opened => _opened.stream;
+
+  /// Call once, before runApp.
+  Future<void> init() async {
+    final mobile =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (!mobile) return;
+
+    try {
+      await Firebase.initializeApp();
+    } catch (error) {
+      debugPrint('Notificações desativadas: Firebase não configurado ($error)');
+      return;
+    }
+
+    FirebaseMessaging.onBackgroundMessage(_onBackgroundMessage);
+
+    await _local.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+      onDidReceiveNotificationResponse: (_) => _handleOpened(),
+    );
+    await _local
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(_channel);
+
+    // On iOS the system can show the notification with the app open; on
+    // Android it can't, so _onForegroundMessage shows it.
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+
+    FirebaseMessaging.onMessage.listen(_onForegroundMessage);
+    FirebaseMessaging.onMessageOpenedApp.listen((message) {
+      if (message.data['type'] == _scheduleChanged) _handleOpened();
+    });
+
+    _available = true;
+  }
+
+  /// After login: asks permission to notify and tells the API where to send
+  /// this user's notifications.
+  Future<void> register(ApiClient client) async {
+    if (!_available) return;
+    _client = client;
+    try {
+      final settings = await FirebaseMessaging.instance.requestPermission();
+      if (settings.authorizationStatus == AuthorizationStatus.denied) return;
+
+      // onRegistered gives this app instance's Firebase Installation ID once
+      // register() completes, and again whenever it changes.
+      _registration ??= FirebaseMessaging.instance.onRegistered.listen((id) {
+        _token = id;
+        _sendToken(id);
+      });
+      await FirebaseMessaging.instance.register();
+    } catch (error) {
+      debugPrint('Não foi possível registrar as notificações: $error');
+    }
+  }
+
+  /// Before logout, while the session is still valid: stops the API from
+  /// sending this user's notifications to this device.
+  Future<void> unregister(ApiClient client) async {
+    if (!_available) return;
+    await _registration?.cancel();
+    _registration = null;
+    _client = null;
+    final token = _token;
+    _token = null;
+    if (token == null) return;
+    try {
+      await client
+          .postJson('/devices/unregister', {'token': token})
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Logging out must work offline too. The token is moved to whoever
+      // logs in next on this device anyway.
+    }
+  }
+
+  Future<void> _sendToken(String token) async {
+    final client = _client;
+    if (client == null || client.token == null) return;
+    try {
+      await client.postJson('/devices/', {
+        'token': token,
+        'platform': defaultTargetPlatform.name,
+      });
+    } catch (error) {
+      debugPrint('Não foi possível registrar o aparelho: $error');
+    }
+  }
+
+  void _onForegroundMessage(RemoteMessage message) {
+    if (message.data['type'] != _scheduleChanged) return;
+    _agendaChanged.add(null);
+
+    final notification = message.notification;
+    if (notification == null ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    _local.show(
+      // Same id as the server's tag: a new change replaces the previous one.
+      id: 1,
+      title: notification.title,
+      body: notification.body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          styleInformation: BigTextStyleInformation(notification.body ?? ''),
+        ),
+      ),
+    );
+  }
+
+  void _handleOpened() {
+    _opened.add(null);
+    _agendaChanged.add(null);
+  }
+}

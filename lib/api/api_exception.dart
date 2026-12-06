@@ -10,5 +10,5 @@ class ApiException implements Exception {
 /// The token was rejected by the API, so the user has to log in again.
 class SessionExpiredException extends ApiException {
   const SessionExpiredException()
-      : super('Sua sessão expirou. Entre novamente.');
+    : super('Sua sessão expirou. Entre novamente.');
 }

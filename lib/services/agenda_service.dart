@@ -18,6 +18,10 @@ class AgendaService extends ChangeNotifier {
 
   AgendaService(this._api, {required this.userId});
 
+  /// Makes the screens reload, e.g. after a notification that someone else
+  /// changed this agenda.
+  void refresh() => notifyListeners();
+
   Future<List<SchoolClass>> getClasses() async {
     final data = await _api.getClasses();
     final classes = data
