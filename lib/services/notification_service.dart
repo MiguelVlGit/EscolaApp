@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../api/api_client.dart';
@@ -42,7 +43,12 @@ class NotificationService {
   final _agendaChanged = StreamController<void>.broadcast();
   final _opened = StreamController<int?>.broadcast();
 
+  static const _settings = MethodChannel('escola_app/notifications');
+
   bool _available = false;
+
+  /// The user didn't allow notifications: the app shows how to turn them on.
+  final permissionDenied = ValueNotifier<bool>(false);
 
   /// Firebase Installation ID of this device, where the API sends the pushes.
   String? _token;
@@ -118,8 +124,10 @@ class NotificationService {
     _client = client;
     try {
       final settings = await FirebaseMessaging.instance.requestPermission();
-      if (settings.authorizationStatus == AuthorizationStatus.denied) return;
+      permissionDenied.value = await _isDenied(settings);
 
+      // Registered even without permission, so turning notifications on later
+      // in the settings is enough, without logging in again.
       // onRegistered gives this app instance's Firebase Installation ID once
       // register() completes, and again whenever it changes.
       _registration ??= FirebaseMessaging.instance.onRegistered.listen((id) {
@@ -138,12 +146,42 @@ class NotificationService {
     }
   }
 
+  /// Checks the permission again, e.g. when the user comes back from the
+  /// settings opened by [openSettings].
+  Future<void> refreshPermission() async {
+    if (!_available || _client == null) return;
+    try {
+      final settings = await FirebaseMessaging.instance
+          .getNotificationSettings();
+      permissionDenied.value = await _isDenied(settings);
+    } catch (_) {}
+  }
+
+  /// Asks again; when Android no longer shows the dialog (denied twice),
+  /// opens the app's notification settings instead.
+  Future<void> enable() async {
+    if (!_available) return;
+    try {
+      final settings = await FirebaseMessaging.instance.requestPermission();
+      if (!await _isDenied(settings)) {
+        permissionDenied.value = false;
+        return;
+      }
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _settings.invokeMethod<void>('openSettings');
+      }
+    } catch (error) {
+      debugPrint('Não foi possível abrir as configurações: $error');
+    }
+  }
+
   /// Before logout, while the session is still valid: stops the API from
   /// sending this user's notifications to this device.
   Future<void> unregister(ApiClient client) async {
     if (!_available) return;
     await _registration?.cancel();
     _registration = null;
+    permissionDenied.value = false;
     _client = null;
     final token = _token;
     _token = null;
@@ -200,6 +238,19 @@ class NotificationService {
       ),
       payload: message.data['weekday'],
     );
+  }
+
+  /// On Android Firebase doesn't tell "denied" apart once the system stops
+  /// showing the dialog, so the system is asked directly.
+  Future<bool> _isDenied(NotificationSettings settings) async {
+    final android = _local
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) {
+      return !(await android.areNotificationsEnabled() ?? true);
+    }
+    return settings.authorizationStatus == AuthorizationStatus.denied;
   }
 
   static int? _weekdayOf(RemoteMessage message) =>
