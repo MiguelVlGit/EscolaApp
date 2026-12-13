@@ -40,7 +40,7 @@ class NotificationService {
 
   final _local = FlutterLocalNotificationsPlugin();
   final _agendaChanged = StreamController<void>.broadcast();
-  final _opened = StreamController<void>.broadcast();
+  final _opened = StreamController<int?>.broadcast();
 
   bool _available = false;
 
@@ -53,8 +53,9 @@ class NotificationService {
   /// opened the app from one): the agenda must be reloaded.
   Stream<void> get agendaChanged => _agendaChanged.stream;
 
-  /// The user tapped a notification: the agenda tab should be shown.
-  Stream<void> get opened => _opened.stream;
+  /// The user tapped a notification: the agenda tab should be shown, on the
+  /// weekday (1 = Monday ... 7 = Sunday) that changed, when the API sent it.
+  Stream<int?> get opened => _opened.stream;
 
   /// Call once, before runApp.
   Future<void> init() async {
@@ -82,7 +83,8 @@ class NotificationService {
           requestSoundPermission: false,
         ),
       ),
-      onDidReceiveNotificationResponse: (_) => _handleOpened(),
+      onDidReceiveNotificationResponse: (response) =>
+          _handleOpened(int.tryParse(response.payload ?? '')),
     );
     await _local
         .resolvePlatformSpecificImplementation<
@@ -101,7 +103,9 @@ class NotificationService {
 
     FirebaseMessaging.onMessage.listen(_onForegroundMessage);
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      if (message.data['type'] == _scheduleChanged) _handleOpened();
+      if (message.data['type'] == _scheduleChanged) {
+        _handleOpened(_weekdayOf(message));
+      }
     });
 
     _available = true;
@@ -123,6 +127,12 @@ class NotificationService {
         _sendToken(id);
       });
       await FirebaseMessaging.instance.register();
+
+      // The app was closed and opened by tapping a notification.
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null && initial.data['type'] == _scheduleChanged) {
+        _handleOpened(_weekdayOf(initial));
+      }
     } catch (error) {
       debugPrint('Não foi possível registrar as notificações: $error');
     }
@@ -188,11 +198,15 @@ class NotificationService {
           styleInformation: BigTextStyleInformation(notification.body ?? ''),
         ),
       ),
+      payload: message.data['weekday'],
     );
   }
 
-  void _handleOpened() {
-    _opened.add(null);
+  static int? _weekdayOf(RemoteMessage message) =>
+      int.tryParse(message.data['weekday'] ?? '');
+
+  void _handleOpened(int? weekday) {
+    _opened.add(weekday);
     _agendaChanged.add(null);
   }
 }

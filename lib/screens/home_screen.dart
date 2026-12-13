@@ -35,6 +35,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
   final _subscriptions = <StreamSubscription<void>>[];
 
+  /// Weekday to show in the agenda, from a tapped notification.
+  final _focusWeekday = StreamController<int>.broadcast();
+
   @override
   void initState() {
     super.initState();
@@ -42,7 +45,12 @@ class _HomeScreenState extends State<HomeScreen> {
     notifications.register(widget.client);
     _subscriptions
       ..add(notifications.agendaChanged.listen((_) => _agenda.refresh()))
-      ..add(notifications.opened.listen((_) => setState(() => _tab = 0)));
+      ..add(
+        notifications.opened.listen((weekday) {
+          setState(() => _tab = 0);
+          if (weekday != null) _focusWeekday.add(weekday);
+        }),
+      );
   }
 
   @override
@@ -50,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
+    _focusWeekday.close();
     _agenda.dispose();
     super.dispose();
   }
@@ -69,7 +78,12 @@ class _HomeScreenState extends State<HomeScreen> {
       body: IndexedStack(
         index: _tab,
         children: [
-          AgendaScreen(agenda: _agenda, user: widget.user, action: account),
+          AgendaScreen(
+            agenda: _agenda,
+            user: widget.user,
+            action: account,
+            focusWeekday: _focusWeekday.stream,
+          ),
           EntriesScreen(agenda: _agenda, action: account),
         ],
       ),

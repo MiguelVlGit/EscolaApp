@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -22,11 +24,16 @@ class AgendaScreen extends StatefulWidget {
   final User user;
   final Widget action;
 
+  /// Weekdays (1 = Monday ... 7 = Sunday) to jump to in the current week,
+  /// e.g. the day a tapped notification is about.
+  final Stream<int>? focusWeekday;
+
   const AgendaScreen({
     super.key,
     required this.agenda,
     required this.user,
     required this.action,
+    this.focusWeekday,
   });
 
   @override
@@ -45,17 +52,28 @@ class _AgendaScreenState extends State<AgendaScreen> {
   /// Discards responses from an older load, e.g. when flipping weeks quickly.
   int _loadId = 0;
 
+  StreamSubscription<int>? _focus;
+
   @override
   void initState() {
     super.initState();
     widget.agenda.addListener(_load);
+    _focus = widget.focusWeekday?.listen(_showWeekday);
     _load();
   }
 
   @override
   void dispose() {
+    _focus?.cancel();
     widget.agenda.removeListener(_load);
     super.dispose();
+  }
+
+  /// Selects that weekday in the current week (slots repeat every week).
+  void _showWeekday(int weekday) {
+    if (weekday < DateTime.monday || weekday > DateTime.sunday) return;
+    final monday = startOfWeek(DateTime.now());
+    _select(DateTime(monday.year, monday.month, monday.day + weekday - 1));
   }
 
   Future<void> _load() async {
