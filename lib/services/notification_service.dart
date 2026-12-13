@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../api/api_client.dart';
+import '../theme/app_theme.dart';
 
 /// Sent by the API whenever someone else changes the teacher's agenda.
 const _scheduleChanged = 'schedule_changed';
@@ -25,6 +26,10 @@ class NotificationService {
   NotificationService._();
 
   static final NotificationService instance = NotificationService._();
+
+  /// Agenda icon (android/app/src/main/res/drawable/ic_notification.xml),
+  /// the same one the manifest gives Firebase for background notifications.
+  static const _icon = 'ic_notification';
 
   static const _channel = AndroidNotificationChannel(
     'agenda',
@@ -70,7 +75,7 @@ class NotificationService {
 
     await _local.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(_icon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -177,6 +182,9 @@ class NotificationService {
           channelDescription: _channel.description,
           importance: Importance.high,
           priority: Priority.high,
+          icon: _icon,
+          color: AppColors.brand,
+          category: AndroidNotificationCategory.event,
           styleInformation: BigTextStyleInformation(notification.body ?? ''),
         ),
       ),
